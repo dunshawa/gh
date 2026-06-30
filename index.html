@@ -1,0 +1,1479 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#333;overflow:hidden;font-family:'Segoe UI',sans-serif;}
+canvas{display:block;}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.55);}
+#menu{background:#fff;border-radius:16px;padding:28px 36px;width:380px;max-height:90vh;overflow-y:auto;}
+#menu h1{font-size:22px;font-weight:700;text-align:center;margin-bottom:4px;color:#2d6a2d;}
+#menu .sub{text-align:center;font-size:12px;color:#888;margin-bottom:18px;}
+.section{margin-bottom:14px;}
+.section label{display:block;font-size:12px;color:#555;margin-bottom:4px;font-weight:600;}
+.section .help{font-size:12px;color:#666;line-height:1.4;margin-top:4px;}
+.section input[type=text]{width:100%;padding:7px 10px;border:1.5px solid #ddd;border-radius:8px;font-size:14px;outline:none;}
+.section input[type=text]:focus{border-color:#4caf50;}
+.section input[readonly]{cursor:pointer;background:#fafafa;}
+.section input[type=range]{width:100%;accent-color:#4caf50;}
+.row{display:flex;gap:10px;}
+.row .section{flex:1;}
+.val{font-size:12px;color:#4caf50;font-weight:700;float:right;}
+.toggle-row{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+.toggle-row label{font-size:13px;color:#444;flex:1;}
+.switch{position:relative;width:42px;height:24px;flex-shrink:0;}
+.switch input{opacity:0;width:0;height:0;}
+.slider-sw{position:absolute;inset:0;background:#ccc;border-radius:12px;cursor:pointer;transition:.2s;}
+.slider-sw:before{content:'';position:absolute;width:18px;height:18px;left:3px;top:3px;background:white;border-radius:50%;transition:.2s;}
+input:checked+.slider-sw{background:#4caf50;}
+input:checked+.slider-sw:before{transform:translateX(18px);}
+#startBtn{width:100%;padding:11px;background:#4caf50;color:white;border:none;border-radius:10px;font-size:16px;font-weight:700;cursor:pointer;margin-top:8px;}
+#startBtn:hover{background:#388e3c;}
+#roomStatus{font-size:12px;color:#2d6a2d;margin-top:6px;min-height:16px;}
+#roomPlayersBox{border:1px solid #e2f0e2;border-radius:10px;padding:10px;background:#f8fff8;}
+#roomPlayers{display:flex;flex-direction:column;gap:6px;margin-top:6px;}
+.room-player{padding:7px 10px;border-radius:8px;background:#fff;border:1px solid #dceedd;font-size:13px;color:#2f4f2f;display:flex;justify-content:space-between;align-items:center;}
+.room-player.me{background:#e8f7ea;border-color:#8bcf91;font-weight:700;}
+.room-action-btn{width:100%;padding:9px 10px;background:#2d6a2d;color:white;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;margin-top:6px;}
+.room-action-btn.secondary{background:#f1f1f1;color:#2d6a2d;border:1px solid #d3e8d3;}
+.room-action-btn:hover{filter:brightness(0.96);}
+#hud{position:absolute;top:0;left:0;right:0;display:none;pointer-events:none;}
+#scores{display:flex;gap:8px;padding:8px 12px;}
+.sbox{background:rgba(0,0,0,0.5);border-radius:8px;padding:5px 12px;color:white;font-size:12px;border:2px solid transparent;min-width:80px;}
+.sbox .sname{font-size:10px;opacity:.7;}
+.sbox .spts{font-size:16px;font-weight:700;}
+#timerdisp{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.55);border-radius:8px;padding:5px 18px;color:white;font-size:18px;font-weight:700;}
+#endscreen{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.65);}
+#endcard{background:white;border-radius:16px;padding:28px 36px;text-align:center;min-width:300px;}
+#endcard h2{font-size:20px;margin-bottom:12px;color:#2d6a2d;}
+#endcard .entry{font-size:15px;margin:5px 0;}
+#endcard button{margin-top:16px;padding:9px 28px;background:#4caf50;color:white;border:none;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="overlay">
+<div id="menu">
+  <h1>🌿 TAG GAME</h1>
+  <div class="sub">Local 2-6 người — cùng một bàn phím</div>
+
+  <div class="section">
+    <label>Số người chơi: <span class="val" id="playerCountVal">3</span></label>
+    <div class="row">
+      <input type="range" id="playerCountSlider" min="2" max="6" step="1" value="3">
+      <input type="number" id="playerCountInput" value="3" min="2" max="6" step="1" style="width:80px;">
+    </div>
+    <div class="help">Chọn từ 2 đến 6 người chơi cho trận đấu.</div>
+  </div>
+
+  <div id="playerConfig"></div>
+
+  <div class="section">
+    <label>Thời gian: <span class="val" id="timeVal">60s</span></label>
+    <div class="row">
+      <input type="range" id="timeSlider" min="10" max="1000" step="10" value="60">
+      <input type="number" id="timeInput" value="60" min="10" max="1000" step="10" style="width:100px;">
+    </div>
+  </div>
+
+  <div class="section">
+    <label>Tốc độ di chuyển: <span class="val" id="speedVal">5</span></label>
+    <input type="range" id="speedSlider" min="3" max="9" step="0.5" value="5">
+  </div>
+
+  <div class="section">
+    <label>Skill đạp đất: lực <span class="val" id="gpForceVal">140</span></label>
+    <input type="range" id="gpForceSlider" min="80" max="5200" step="20" value="140">
+    <div class="help">Sức mạnh đẩy sẽ ảnh hưởng đến khoảng cách và tốc độ đối thủ bị bật ra.</div>
+  </div>
+
+  <div class="section">
+    <label>Skill đạp đất: bán kính <span class="val" id="gpRadiusVal">90</span></label>
+    <input type="range" id="gpRadiusSlider" min="50" max="3200" step="10" value="90">
+    <div class="help">Bán kính ảnh hưởng xác định khoảng cách tác động lên người khác.</div>
+  </div>
+
+  <div class="toggle-row">
+    <label>🦘 Double Jump</label>
+    <label class="switch"><input type="checkbox" id="dblJump" checked><span class="slider-sw"></span></label>
+  </div>
+  <div class="toggle-row">
+    <label>🌬️ Wall Jump</label>
+    <label class="switch"><input type="checkbox" id="wallJump" checked><span class="slider-sw"></span></label>
+  </div>
+  <div class="toggle-row">
+    <label>🎵 Hiệu ứng tag</label>
+    <label class="switch"><input type="checkbox" id="fxOn" checked><span class="slider-sw"></span></label>
+  </div>
+  <div class="toggle-row">
+    <label>🏆 IT tích điểm</label>
+    <label class="switch"><input type="checkbox" id="scoreItMode"><span class="slider-sw"></span></label>
+  </div>
+  <div class="section">
+    <div class="help">Bật khi bạn muốn người đang IT được cộng điểm thay vì người thường.</div>
+  </div>
+
+  <div class="section">
+    <label>🌐 Chế độ online</label>
+    <div class="help">Tạo phòng rồi gửi mã cho người khác. Người khác nhập mã và bấm "Vào phòng".</div>
+    <label>Tên người chơi của bạn</label>
+    <input type="text" id="playerNameInput" value="Bạn" maxlength="12" placeholder="Tên của bạn" style="margin-top:4px;">
+    <div class="row" style="margin-top:8px;">
+      <button id="createRoomBtn" class="room-action-btn" type="button">Tạo phòng</button>
+      <button id="joinRoomBtn" class="room-action-btn secondary" type="button">Vào phòng</button>
+    </div>
+    <input type="text" id="roomCodeInput" placeholder="Nhập mã phòng" maxlength="20" style="margin-top:8px;">
+    <input type="text" id="roomCodeDisplay" readonly placeholder="Mã phòng sẽ hiện ở đây" style="margin-top:8px;">
+    <button id="copyRoomBtn" class="room-action-btn secondary" type="button">📋 Copy link phòng</button>
+    <div id="roomStatus">Chưa kết nối.</div>
+    <div id="roomPlayersBox" class="section" style="display:none;">
+      <label>Người trong phòng</label>
+      <div id="roomPlayers"></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <label>Buff game</label>
+    <div class="help">Các buff xuất hiện ngẫu nhiên trên platform. Nhặt để nhận hiệu ứng tạm thời.</div>
+  </div>
+  <div class="toggle-row">
+    <label>🔀 Swap - Đổi vị trí ngẫu nhiên</label>
+    <label class="switch"><input type="checkbox" id="buffSwap" checked><span class="slider-sw"></span></label>
+  </div>
+  <div class="toggle-row">
+    <label>⚡ Speed - Tăng tốc độ ngay lập tức</label>
+    <label class="switch"><input type="checkbox" id="buffSpeed" checked><span class="slider-sw"></span></label>
+  </div>
+  <div class="toggle-row">
+    <label>🐢 Slow - Làm chậm người chơi trúng</label>
+    <label class="switch"><input type="checkbox" id="buffSlow" checked><span class="slider-sw"></span></label>
+  </div>
+  <div class="toggle-row">
+    <label>👻 Ghost - Xuyên tường, giữ xuống để đi xuyên</label>
+    <label class="switch"><input type="checkbox" id="buffGhost" checked><span class="slider-sw"></span></label>
+  </div>
+  <div class="toggle-row">
+    <label>🫥 Phân thân - tạo bóng ma chạy nhảy 10s</label>
+    <label class="switch"><input type="checkbox" id="buffClone" checked><span class="slider-sw"></span></label>
+  </div>
+
+  <button id="startBtn">▶ Bắt đầu chơi!</button>
+</div>
+</div>
+
+<div id="hud">
+  <div id="scores"></div>
+  <div id="timerdisp">60s</div>
+</div>
+
+
+<div id="pauseScreen" style="position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6);z-index:9">
+<div id="endcard">
+<h2>⏸ Tạm dừng</h2>
+<button onclick="resumeGame()">▶ Tiếp tục</button>
+<button onclick="resetToMenu()">↩ Menu</button>
+</div></div>
+
+<div id="endscreen">
+  <div id="endcard">
+    <h2>🏆 Kết quả!</h2>
+    <div id="endlist"></div>
+    <div class="section">
+      <label>Thời gian chơi lại: <span class="val" id="replayTimeVal">60s</span></label>
+      <input type="number" id="replayTimeInput" value="60" min="10" max="1000" step="10" style="width:100px;">
+    </div>
+    <button onclick="replayGame()">⟲ Chơi lại</button>
+    <button onclick="resetToMenu()">↩ Menu</button>
+  </div>
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js"></script>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H;
+function resize(){
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// Sliders
+const timeSlider = document.getElementById('timeSlider');
+const timeInput = document.getElementById('timeInput');
+const timeVal = document.getElementById('timeVal');
+
+timeSlider.oninput = function(){
+  timeVal.textContent = this.value+'s';
+  timeInput.value = this.value;
+};
+timeInput.oninput = function(){
+  let value = parseInt(this.value, 10);
+  if(Number.isNaN(value)) value = 10;
+  value = Math.min(Math.max(value, 10), 1000);
+  this.value = value;
+  timeSlider.value = value;
+  timeVal.textContent = value+'s';
+};
+
+const replayTimeInput = document.getElementById('replayTimeInput');
+const replayTimeVal = document.getElementById('replayTimeVal');
+replayTimeInput.oninput = function(){
+  let value = parseInt(this.value, 10);
+  if(Number.isNaN(value)) value = 10;
+  value = Math.min(Math.max(value, 10), 1000);
+  this.value = value;
+  replayTimeVal.textContent = value+'s';
+};
+
+document.getElementById('speedSlider').oninput = function(){
+  document.getElementById('speedVal').textContent = this.value;
+};
+document.getElementById('gpForceSlider').oninput = function(){
+  document.getElementById('gpForceVal').textContent = this.value;
+};
+document.getElementById('gpRadiusSlider').oninput = function(){
+  document.getElementById('gpRadiusVal').textContent = this.value;
+};
+
+// ——— CONFIG ———
+let CFG = {};
+
+// ——— KEYS ———
+const keys = {};
+document.addEventListener('keydown', e=>{
+  keys[e.code]=true;
+  if(activeKeyCapture){
+    e.preventDefault();
+    e.stopPropagation();
+    if(e.code === 'Escape'){
+      activeKeyCapture = null;
+      setCaptureHint('Nhấn vào ô phím rồi bấm phím trên bàn phím.');
+      return;
+    }
+    const ignored = ['Tab','ShiftLeft','ShiftRight','ControlLeft','ControlRight','AltLeft','AltRight','MetaLeft','MetaRight','CapsLock'];
+    if(!ignored.includes(e.code)){
+      applyCapturedKey(e.code);
+    }
+    return;
+  }
+  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key)) e.preventDefault();
+});
+document.addEventListener('keyup', e=>{keys[e.code]=false;});
+
+function normalizeKeyInput(value){
+  const text = String(value||'').trim();
+  const alias = {
+    left:'ArrowLeft', right:'ArrowRight', up:'ArrowUp', down:'ArrowDown',
+    space:'Space', enter:'Enter', ctrl:'ControlLeft', control:'ControlLeft', shift:'ShiftLeft', alt:'AltLeft'
+  };
+  if(alias[text.toLowerCase()]) return alias[text.toLowerCase()];
+  if(text.length===1){
+    const c = text.toUpperCase();
+    if(c>='A'&&c<='Z') return 'Key'+c;
+    if(c>='0'&&c<='9') return 'Digit'+c;
+  }
+  return text;
+}
+
+function formatKeyLabel(code){
+  const text = String(code || '').trim();
+  if(!text) return '';
+  if(text === 'Space') return 'Space';
+  if(text.startsWith('Key')) return text.slice(3);
+  if(text.startsWith('Digit')) return text.slice(5);
+  if(text.startsWith('Arrow')) return text.replace('Arrow', '');
+  return text;
+}
+
+function setCaptureHint(message){
+  const hint = document.getElementById('captureHint');
+  if(hint) hint.textContent = message;
+}
+
+function beginKeyCapture(playerIndex, control){
+  activeKeyCapture = {playerIndex, control};
+  const labelMap = {left:'trái', right:'phải', jump:'nhảy', down:'xuống'};
+  setCaptureHint(`Đang chờ phím cho P${playerIndex} (${labelMap[control] || control})...`);
+}
+
+function applyCapturedKey(code){
+  if(!activeKeyCapture) return;
+  const {playerIndex, control} = activeKeyCapture;
+  const keyCode = normalizeKeyInput(code);
+  const input = document.getElementById(`p${playerIndex}${control}`);
+  if(input){
+    input.value = formatKeyLabel(keyCode);
+  }
+  activeKeyCapture = null;
+  setCaptureHint('Nhấn vào ô phím rồi bấm phím trên bàn phím.');
+}
+
+let INPUTS = [];
+let activeKeyCapture = null;
+
+const PCOLORS = ['#e8543a','#3a8ee8','#9c3ae8','#2bb673','#f2b233','#7b61ff'];
+const IT_COLOR = '#ff2255';
+
+const playerCountSlider = document.getElementById('playerCountSlider');
+const playerCountInput = document.getElementById('playerCountInput');
+const playerCountVal = document.getElementById('playerCountVal');
+const playerConfigContainer = document.getElementById('playerConfig');
+
+const PLAYER_DEFAULTS = {
+  1:{name:'Player 1', left:'A', right:'D', jump:'W', down:'S'},
+  2:{name:'Player 2', left:'J', right:'L', jump:'I', down:'K'},
+  3:{name:'Player 3', left:'ArrowLeft', right:'ArrowRight', jump:'ArrowUp', down:'ArrowDown'},
+  4:{name:'Player 4', left:'F', right:'H', jump:'T', down:'G'},
+  5:{name:'Player 5', left:'V', right:'N', jump:'Y', down:'B'},
+  6:{name:'Player 6', left:'C', right:'M', jump:'U', down:'P'},
+};
+let playerConfigValues = {};
+
+function escapeHtml(value){
+  return String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+function collectPlayerConfigValues(){
+  const values = {};
+  const count = Math.min(6, Math.max(2, parseInt(playerCountInput.value, 10) || 3));
+  for(let i=1;i<=count;i++){
+    const id = i;
+    const prev = playerConfigValues[id] || PLAYER_DEFAULTS[id] || {};
+    values[id] = {
+      name: document.getElementById(`n${id}`)?.value || prev.name || `Player ${id}`,
+      left: document.getElementById(`p${id}left`)?.value || prev.left || '',
+      right: document.getElementById(`p${id}right`)?.value || prev.right || '',
+      jump: document.getElementById(`p${id}jump`)?.value || prev.jump || '',
+      down: document.getElementById(`p${id}down`)?.value || prev.down || '',
+    };
+  }
+  return values;
+}
+
+function renderPlayerConfigUI(count){
+  const safeCount = Math.min(6, Math.max(2, parseInt(count, 10) || 3));
+  const values = collectPlayerConfigValues();
+  playerConfigValues = {};
+  let html = '';
+  for(let i=1;i<=safeCount;i++){
+    const data = values[i] || PLAYER_DEFAULTS[i] || {name:`Player ${i}`,left:'',right:'',jump:'',down:''};
+    playerConfigValues[i] = data;
+    html += `
+      <div class="section">
+        <label>Tên P${i}</label>
+        <input type="text" id="n${i}" value="${escapeHtml(data.name)}" maxlength="10">
+        <div class="row" style="margin-top:8px">
+          <input type="text" id="p${i}left" value="${escapeHtml(data.left)}" maxlength="10" placeholder="Left" readonly onclick="beginKeyCapture(${i},'left')" onfocus="beginKeyCapture(${i},'left')">
+          <input type="text" id="p${i}right" value="${escapeHtml(data.right)}" maxlength="10" placeholder="Right" readonly onclick="beginKeyCapture(${i},'right')" onfocus="beginKeyCapture(${i},'right')">
+          <input type="text" id="p${i}jump" value="${escapeHtml(data.jump)}" maxlength="10" placeholder="Jump" readonly onclick="beginKeyCapture(${i},'jump')" onfocus="beginKeyCapture(${i},'jump')">
+          <input type="text" id="p${i}down" value="${escapeHtml(data.down)}" maxlength="10" placeholder="Down" readonly onclick="beginKeyCapture(${i},'down')" onfocus="beginKeyCapture(${i},'down')">
+        </div>
+      </div>`;
+  }
+  playerConfigContainer.innerHTML = html + '<div class="help" id="captureHint">Nhấn vào ô phím rồi bấm phím trên bàn phím.</div>';
+}
+
+function syncPlayerCountUI(){
+  const value = Math.min(6, Math.max(2, parseInt(playerCountInput.value, 10) || 3));
+  playerCountSlider.value = value;
+  playerCountInput.value = value;
+  playerCountVal.textContent = value;
+  renderPlayerConfigUI(value);
+}
+
+playerCountSlider.oninput = function(){
+  playerCountInput.value = this.value;
+  playerCountVal.textContent = this.value;
+  renderPlayerConfigUI(this.value);
+};
+playerCountInput.oninput = function(){
+  let value = parseInt(this.value, 10);
+  if(Number.isNaN(value)) value = 2;
+  value = Math.min(Math.max(value, 2), 6);
+  this.value = value;
+  playerCountSlider.value = value;
+  playerCountVal.textContent = value;
+  renderPlayerConfigUI(value);
+};
+
+syncPlayerCountUI();
+
+let onlineMode = false;
+let onlineRole = null;
+let onlinePeer = null;
+let onlineConn = null;
+let onlineRoomId = '';
+let onlineRemoteInput = {left:false,right:false,jump:false,down:false};
+let onlinePlayers = [];
+
+function getLocalPlayerName(){
+  return (document.getElementById('playerNameInput')?.value || 'Bạn').trim().slice(0,12) || 'Bạn';
+}
+
+function renderRoomPlayers(){
+  const box = document.getElementById('roomPlayersBox');
+  const list = document.getElementById('roomPlayers');
+  if(!box || !list) return;
+  box.style.display = onlineMode ? 'block' : 'none';
+  if(!onlineMode){ list.innerHTML=''; return; }
+  if(!onlinePlayers.length){
+    list.innerHTML = '<div class="room-player">Đang chờ người chơi khác...</div>';
+    return;
+  }
+  list.innerHTML = onlinePlayers.map(p => `
+    <div class="room-player ${p.me ? 'me' : ''}">
+      <span>${escapeHtml(p.name)}</span>
+      <span>${p.me ? 'Bạn' : 'Khác'}</span>
+    </div>
+  `).join('');
+}
+
+function updateRoomStatus(message, isError=false){
+  const el = document.getElementById('roomStatus');
+  if(!el) return;
+  el.textContent = message;
+  el.style.color = isError ? '#d32f2f' : '#2d6a2d';
+}
+
+function getRoomLink(roomId){
+  return `${location.origin}${location.pathname}?room=${encodeURIComponent(roomId)}`;
+}
+
+function copyRoomLink(){
+  if(!onlineRoomId){ updateRoomStatus('Tạo phòng trước rồi copy link.', true); return; }
+  const link = getRoomLink(onlineRoomId);
+  if(navigator.clipboard){
+    navigator.clipboard.writeText(link).then(()=>updateRoomStatus('Đã copy link phòng.'));
+  } else {
+    const field = document.getElementById('roomCodeDisplay');
+    if(field){ field.select(); document.execCommand('copy'); }
+    updateRoomStatus('Đã copy link phòng.');
+  }
+}
+
+function resetOnlineSession(){
+  if(onlineConn){ try{ onlineConn.close(); }catch{} }
+  if(onlinePeer){ try{ onlinePeer.destroy(); }catch{} }
+  onlineMode = false;
+  onlineRole = null;
+  onlinePeer = null;
+  onlineConn = null;
+  onlineRoomId = '';
+  onlineRemoteInput = {left:false,right:false,jump:false,down:false};
+  onlinePlayers = [];
+  const roomCodeDisplay = document.getElementById('roomCodeDisplay');
+  const roomCodeInput = document.getElementById('roomCodeInput');
+  if(roomCodeDisplay) roomCodeDisplay.value = '';
+  if(roomCodeInput) roomCodeInput.value = '';
+  renderRoomPlayers();
+  updateRoomStatus('Chưa kết nối.');
+}
+
+function sendOnlineMessage(type, payload){
+  if(onlineConn && onlineConn.open){
+    onlineConn.send(JSON.stringify({type, payload}));
+  }
+}
+
+function handleOnlineMessage(data){
+  let msg;
+  try{ msg = typeof data === 'string' ? JSON.parse(data) : data; } catch{return;}
+  if(!msg || !msg.type) return;
+  if(msg.type === 'hello'){
+    const remoteName = msg.payload?.name || 'Đối thủ';
+    onlinePlayers = [{name:getLocalPlayerName(), me:true}, {name:remoteName, me:false}];
+    renderRoomPlayers();
+    sendOnlineMessage('hello-ack', {name: getLocalPlayerName()});
+  } else if(msg.type === 'hello-ack'){
+    const remoteName = msg.payload?.name || 'Đối thủ';
+    onlinePlayers = [{name:getLocalPlayerName(), me:true}, {name:remoteName, me:false}];
+    renderRoomPlayers();
+  } else if(msg.type === 'name-update'){
+    const remoteName = msg.payload?.name || 'Đối thủ';
+    onlinePlayers = [{name:getLocalPlayerName(), me:true}, {name:remoteName, me:false}];
+    renderRoomPlayers();
+  } else if(msg.type === 'input'){
+    onlineRemoteInput = msg.payload || {left:false,right:false,jump:false,down:false};
+  } else if(msg.type === 'start'){
+    startGameFromRemote(msg.payload);
+  }
+}
+
+function makeOnlineInputMap(){
+  return {
+    left: normalizeKeyInput(document.getElementById('p1left')?.value || 'A'),
+    right: normalizeKeyInput(document.getElementById('p1right')?.value || 'D'),
+    jump: normalizeKeyInput(document.getElementById('p1jump')?.value || 'W'),
+    down: normalizeKeyInput(document.getElementById('p1down')?.value || 'S'),
+  };
+}
+
+function readInputState(inputDef){
+  return {
+    left: !!keys[inputDef?.left],
+    right: !!keys[inputDef?.right],
+    jump: !!keys[inputDef?.jump],
+    down: !!keys[inputDef?.down],
+  };
+}
+
+function createOnlineRoom(){
+  if(typeof Peer === 'undefined'){ updateRoomStatus('Không tải được PeerJS. Hãy thử lại sau.', true); return; }
+  resetOnlineSession();
+  onlineMode = true;
+  onlineRole = 'host';
+  onlinePlayers = [{name:getLocalPlayerName(), me:true}];
+  renderRoomPlayers();
+  onlineRoomId = `tag-${Math.random().toString(36).slice(2,8).toUpperCase()}`;
+  document.getElementById('roomCodeDisplay').value = getRoomLink(onlineRoomId);
+  document.getElementById('roomCodeInput').value = onlineRoomId;
+  updateRoomStatus(`Đang tạo phòng ${onlineRoomId}...`);
+  onlinePeer = new Peer(onlineRoomId, {
+    host: '0.peerjs.com',
+    secure: true,
+    port: 443,
+    config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302'] }] }
+  });
+  onlinePeer.on('open', () => {
+    updateRoomStatus(`Phòng sẵn sàng. Mã phòng: ${onlineRoomId}`);
+  });
+  onlinePeer.on('connection', conn => {
+    onlineConn = conn;
+    onlineConn.on('open', () => {
+      updateRoomStatus('Đã kết nối người chơi khác.');
+      onlineConn.send(JSON.stringify({type:'hello', payload:{name: document.getElementById('n1')?.value || 'P1'}}));
+    });
+    onlineConn.on('data', handleOnlineMessage);
+    onlineConn.on('close', () => { updateRoomStatus('Đối thủ đã rời phòng.', true); onlineConn = null; });
+  });
+  onlinePeer.on('error', err => {
+    updateRoomStatus(`Lỗi phòng: ${err.message || err.type}`, true);
+  });
+}
+
+function joinOnlineRoom(){
+  if(typeof Peer === 'undefined'){ updateRoomStatus('Không tải được PeerJS. Hãy thử lại sau.', true); return; }
+  const targetId = (document.getElementById('roomCodeInput').value || '').trim();
+  if(!targetId){ updateRoomStatus('Nhập mã phòng trước.', true); return; }
+  resetOnlineSession();
+  onlineMode = true;
+  onlineRole = 'guest';
+  onlinePlayers = [{name:getLocalPlayerName(), me:true}];
+  renderRoomPlayers();
+  document.getElementById('roomCodeDisplay').value = getRoomLink(targetId);
+  updateRoomStatus(`Đang kết nối tới phòng ${targetId}...`);
+  onlinePeer = new Peer(undefined, {
+    host: '0.peerjs.com',
+    secure: true,
+    port: 443,
+    config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302'] }] }
+  });
+  onlinePeer.on('open', () => {
+    onlineConn = onlinePeer.connect(targetId);
+    onlineConn.on('open', () => {
+      updateRoomStatus('Đã kết nối phòng.');
+      onlineConn.send(JSON.stringify({type:'hello', payload:{name: document.getElementById('n1')?.value || 'P1'}}));
+    });
+    onlineConn.on('data', handleOnlineMessage);
+    onlineConn.on('close', () => { updateRoomStatus('Kết nối phòng đã ngắt.', true); onlineConn = null; });
+  });
+  onlinePeer.on('error', err => {
+    updateRoomStatus(`Lỗi kết nối: ${err.message || err.type}`, true);
+  });
+}
+
+function buildGameConfig(){
+  const playerCount = onlineMode ? 2 : Math.min(6, Math.max(2, parseInt(playerCountInput.value, 10) || 3));
+  const names = [];
+  const inputMap = [];
+  for(let i=0;i<playerCount;i++){
+    const idx = i + 1;
+    const name = onlineMode
+      ? (i === 0 ? getLocalPlayerName() : (onlinePlayers[1]?.name || 'Đối thủ'))
+      : (document.getElementById(`n${idx}`)?.value || `P${idx}`);
+    names.push(name);
+    inputMap.push({
+      left: normalizeKeyInput(document.getElementById(`p${idx}left`)?.value),
+      right: normalizeKeyInput(document.getElementById(`p${idx}right`)?.value),
+      jump: normalizeKeyInput(document.getElementById(`p${idx}jump`)?.value),
+      down: normalizeKeyInput(document.getElementById(`p${idx}down`)?.value),
+    });
+  }
+  return {
+    names,
+    playerCount,
+    time: Math.min(Math.max(parseInt(document.getElementById('timeInput').value, 10) || 60, 10), 1000),
+    speed: parseFloat(document.getElementById('speedSlider').value),
+    dblJump: document.getElementById('dblJump').checked,
+    wallJump: document.getElementById('wallJump').checked,
+    fx: document.getElementById('fxOn').checked,
+    scoreItMode: document.getElementById('scoreItMode').checked,
+    buffSwap: document.getElementById('buffSwap').checked,
+    buffSpeed: document.getElementById('buffSpeed').checked,
+    buffSlow: document.getElementById('buffSlow').checked,
+    buffGhost: document.getElementById('buffGhost').checked,
+    buffClone: document.getElementById('buffClone').checked,
+    groundPoundForce: parseInt(document.getElementById('gpForceSlider').value),
+    groundPoundRadius: parseInt(document.getElementById('gpRadiusSlider').value),
+    inputMap,
+  };
+}
+
+function startGameFromRemote(payload){
+  const cfg = payload?.cfg || buildGameConfig();
+  applyGameConfig(cfg);
+}
+
+function applyGameConfig(cfg){
+  CFG = { ...cfg };
+  delete CFG.inputMap;
+  INPUTS = onlineMode ? [makeOnlineInputMap(), {left:'', right:'', jump:'', down:''}] : cfg.inputMap;
+  platforms = [];
+  bgBlobs = [];
+  particles = [];
+  buffs = [];
+  platforms = genPlatforms();
+  genBlobs();
+  readyItIndex = Math.floor(Math.random() * cfg.playerCount);
+  players = Array.from({ length: cfg.playerCount }, (_, i) => makePlayer(i, false, cfg.playerCount));
+  gameTime = CFG.time;
+  scoreTimer = 0;
+  readyTimer = 6;
+  readyFinishTime = 0;
+  particles = [];
+  phase = 'ready';
+  document.getElementById('overlay').style.display='none';
+  document.getElementById('endscreen').style.display='none';
+  document.getElementById('hud').style.display='block';
+  buildScoreUI();
+}
+
+function buildOnlineInputMap(){
+  return {
+    left: normalizeKeyInput(document.getElementById('p1left')?.value || 'A'),
+    right: normalizeKeyInput(document.getElementById('p1right')?.value || 'D'),
+    jump: normalizeKeyInput(document.getElementById('p1jump')?.value || 'W'),
+    down: normalizeKeyInput(document.getElementById('p1down')?.value || 'S'),
+  };
+}
+
+// ——— PLATFORMS ———
+function genPlatforms(){
+  const plats = [];
+  // Floor
+  plats.push({x:0, y:H-50, w:W, h:50, type:'floor'});
+  // Random platforms
+  const rows = 7;
+  for(let r=0;r<rows;r++){
+    const y = H - 140 - r*(H-200)/rows;
+    const count = 2 + Math.floor(Math.random()*3);
+    for(let i=0;i<count;i++){
+      const pw = 80 + Math.random()*120;
+      const px = 30 + Math.random()*(W-pw-60);
+      plats.push({x:px, y, w:pw, h:14, type:'plat', slow: Math.random()<0.35});
+    }
+  }
+  return plats;
+}
+
+// ——— BG BLOBS ———
+let bgBlobs = [];
+function genBlobs(){
+  bgBlobs = [];
+  for(let i=0;i<40;i++){
+    bgBlobs.push({
+      x: Math.random()*W, y: Math.random()*H,
+      r: 40+Math.random()*80,
+      a: 0.12+Math.random()*0.1
+    });
+  }
+}
+
+// ——— PARTICLES ———
+let particles = [];
+let rings = [];
+function spawnParticles(x,y,color,n){
+  for(let i=0;i<n;i++){
+    const a = Math.random()*Math.PI*2;
+    const s = 2+Math.random()*4;
+    particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-2,life:1,color,r:3+Math.random()*5});
+  }
+}
+
+// ——— PLAYERS ———
+let players=[], platforms=[];
+let gameTime, scoreTimer, phase='menu', itGlow=0, readyTimer=0, readyFinishTime=0, readyItIndex=0;
+
+let paused=false;
+let buffs=[];
+let buffTimer=0;
+function resumeGame(){paused=false;document.getElementById('pauseScreen').style.display='none';phase='playing';}
+document.addEventListener('keydown',e=>{
+ if(e.code==='Escape'){
+   if(phase==='playing'){paused=true;phase='paused';document.getElementById('pauseScreen').style.display='flex';}
+   else if(phase==='paused'){resumeGame();}
+ }
+});
+
+function spawnBuff(){
+  if(!platforms.length) return;
+  const candidates = platforms.filter(pl => pl.type === 'plat' || pl.type === 'floor');
+  const spot = candidates[Math.floor(Math.random() * candidates.length)];
+  const x = spot.type === 'floor'
+    ? spot.x + 80 + Math.random() * (spot.w - 160)
+    : spot.x + 20 + Math.random() * (spot.w - 40);
+  const y = spot.y - 16;
+  const kinds = [];
+  if(CFG.buffSwap) kinds.push('swap');
+  if(CFG.buffSpeed) kinds.push('speed');
+  if(CFG.buffSlow) kinds.push('slow');
+  if(CFG.buffGhost) kinds.push('ghost');
+  if(CFG.buffClone) {
+    kinds.push('clone');
+    kinds.push('clone');
+    kinds.push('clone');
+  }
+  if(!kinds.length) return;
+  const type = kinds[Math.floor(Math.random()*kinds.length)];
+  buffs.push({x,y,type});
+}
+function applyBuff(p,b){
+ if(b.type==='swap'){
+   const candidates=players.filter(other=>other!==p);
+   if(candidates.length){
+     const other=candidates[Math.floor(Math.random()*candidates.length)];
+     [p.x,other.x]=[other.x,p.x];
+     [p.y,other.y]=[other.y,p.y];
+     spawnParticles(p.x,p.y,'#ff88ff',18);
+     spawnParticles(other.x,other.y,'#88ffff',18);
+     rings.push({x:p.x,y:p.y,r:PR,alpha:1,color:'rgba(255,136,255,0.7)',width:3,speed:260});
+     rings.push({x:other.x,y:other.y,r:PR,alpha:1,color:'rgba(136,255,255,0.7)',width:3,speed:260});
+   }
+ }
+ if(b.type==='speed'){p.buffTime=10;}
+ if(b.type==='slow'){p.slowTime=10;}
+ if(b.type==='ghost'){p.ghost=10;}
+ if(b.type==='clone'){
+   p.cloneTime = 10;
+   const offsetX = p.clone?.offsetX ?? (p.facing > 0 ? -36 : 36);
+   p.clone = {
+     x: p.x + offsetX,
+     y: p.y,
+     vx: p.vx,
+     vy: p.vy,
+     onGround: p.onGround,
+     onWall: p.onWall,
+     it: p.it,
+     facing: p.facing,
+     djUsed: p.djUsed,
+     jumpHeld: p.jumpHeld,
+     skillCooldown: p.skillCooldown,
+     groundPoundQueued: p.groundPoundQueued,
+     trail: [...p.trail],
+     name: p.name,
+     color: p.color,
+     buffTime: p.buffTime,
+     slowTime: p.slowTime,
+     ghost: p.ghost,
+     isClone: true,
+     offsetX,
+   };
+   spawnParticles(p.x,p.y,'#a7b4ff',16);
+ }
+}
+
+let lastTime=performance.now();
+
+function getSpawnPoints(count){
+  const pts = [];
+  for(let i=0;i<count;i++){
+    const t = count === 1 ? 0.5 : i / Math.max(1, count - 1);
+    const x = 0.18 + t * 0.64;
+    const y = 0.84 - (i % 2) * 0.06;
+    pts.push({x:x*W, y:y*H});
+  }
+  return pts;
+}
+
+function makePlayer(i, isIt, count){
+  const spawns = getSpawnPoints(count);
+  return {
+    x:spawns[i].x, y:spawns[i].y,
+    vx:0, vy:0,
+    onGround:false, onWall:0,
+    it: !!isIt,
+    score:0,
+    djUsed:false,
+    tagCool:0,
+    jumpHeld:false,
+    name: CFG.names[i],
+    color: PCOLORS[i],
+    trail:[],
+    facing:1,buffTime:0,slowTime:0,ghost:0,cloneTime:0,clone:null,skillCooldown:0,groundPoundQueued:false,
+  };
+}
+
+function startGame(){
+  const cfg = buildGameConfig();
+  if(onlineMode && onlineRole === 'host'){
+    sendOnlineMessage('start', {cfg});
+  }
+  applyGameConfig(cfg);
+}
+
+function replayGame(){
+  const value = Math.min(Math.max(parseInt(replayTimeInput.value, 10) || 60, 10), 1000);
+  replayTimeInput.value = value;
+  replayTimeVal.textContent = value + 's';
+  timeInput.value = value;
+  timeSlider.value = value;
+  timeVal.textContent = value + 's';
+  startGame();
+}
+
+document.getElementById('startBtn').onclick = startGame;
+document.getElementById('createRoomBtn').onclick = createOnlineRoom;
+document.getElementById('joinRoomBtn').onclick = joinOnlineRoom;
+document.getElementById('copyRoomBtn').onclick = copyRoomLink;
+document.getElementById('playerNameInput').addEventListener('input', ()=>{
+  if(onlineConn && onlineConn.open){
+    sendOnlineMessage('name-update', {name:getLocalPlayerName()});
+  }
+  onlinePlayers = onlinePlayers.map((p, i) => i === 0 ? { ...p, name: getLocalPlayerName() } : p);
+  renderRoomPlayers();
+});
+document.getElementById('roomCodeInput').addEventListener('keydown', e=>{ if(e.key==='Enter') joinOnlineRoom(); });
+const roomParam = new URLSearchParams(location.search).get('room');
+if(roomParam){ document.getElementById('roomCodeInput').value = roomParam; }
+
+function buildScoreUI(){
+  const sc = document.getElementById('scores');
+  sc.innerHTML='';
+  players.forEach((p,i)=>{
+    const d = document.createElement('div');
+    d.className='sbox'; d.id='sb'+i;
+    d.innerHTML=`<div class="sname">${p.name}</div><div class="spts" id="sp${i}">0</div>`;
+    d.style.borderColor = PCOLORS[i]+'88';
+    sc.appendChild(d);
+  });
+}
+
+function resetToMenu(){
+  document.getElementById('endscreen').style.display='none';
+  document.getElementById('overlay').style.display='flex';
+  document.getElementById('hud').style.display='none';
+  phase='menu';
+}
+
+// ——— PHYSICS ———
+const GRAV=0.55, JUMP=-13.5, DJ=-11, PR=16, WALLJUMP_VX=6;
+
+function updateCloneShadow(p, i, dt){
+  if(!p.clone || p.cloneTime<=0) return;
+  const c = p.clone;
+  const inp = INPUTS[i] || {};
+  const inputState = onlineMode && i === 1 ? onlineRemoteInput : readInputState(inp);
+  const wantLeft = inputState.left;
+  const wantRight = inputState.right;
+  const wantJump = inputState.jump;
+  const wantDown = inputState.down;
+
+  c.it = p.it;
+  c.name = p.name;
+  c.color = p.color;
+  c.buffTime = p.buffTime;
+  c.slowTime = p.slowTime;
+  c.ghost = p.ghost;
+  c.skillCooldown = p.skillCooldown;
+  c.groundPoundQueued = p.groundPoundQueued;
+
+  const baseSpeed = (c.it ? CFG.speed * 1.6 : CFG.speed);
+  const base = baseSpeed * (c.buffTime > 0 ? 2.5 : 1) * (c.slowTime > 0 ? 0.7 : 1);
+
+  if(wantLeft){c.vx += ((-base) - c.vx) * 0.3; c.facing = -1;}
+  else if(wantRight){c.vx += ((base) - c.vx) * 0.3; c.facing = 1;}
+  else c.vx *= 0.82;
+
+  if(wantDown && c.ghost > 0){
+    c.vy = base;
+  }
+
+  if(wantJump && !c.jumpHeld && !(wantDown && c.ghost > 0)){
+    if(c.onGround){
+      c.vy = JUMP; c.djUsed = false; c.onGround = false; c.groundPoundQueued = false;
+    } else if(CFG.wallJump && c.onWall !== 0 && !c.onGround){
+      c.vy = JUMP; c.vx = c.onWall * WALLJUMP_VX; c.djUsed = false; c.groundPoundQueued = false;
+    } else if(CFG.dblJump && !c.djUsed){
+      c.vy = DJ; c.djUsed = true; c.groundPoundQueued = false;
+    }
+  }
+  if(!c.onGround && wantDown && !c.jumpHeld && !c.groundPoundQueued && c.skillCooldown<=0){
+    c.groundPoundQueued = true;
+  }
+  c.jumpHeld = wantJump;
+
+  if(!(wantDown && c.ghost > 0)){
+    c.vy = Math.min(c.vy + GRAV, 18);
+  }
+
+  c.x += c.vx;
+  c.y += c.vy;
+  c.onGround = false;
+  c.onWall = 0;
+
+  const ghostPass = c.ghost > 0 && wantDown;
+  if(!ghostPass){
+    platforms.forEach(pl => {
+      const prevY = c.y - c.vy;
+      if(c.x+PR>pl.x && c.x-PR<pl.x+pl.w){
+        if(c.y+PR>=pl.y && c.y+PR<=pl.y+pl.h+12 && c.vy>=0 && prevY+PR<=pl.y+2){
+          c.y = pl.y - PR; c.vy = 0; c.onGround = true;
+          if(pl.slow) c.slowTime = Math.max(c.slowTime, 1.2);
+        }
+        if(c.y-PR<=pl.y+pl.h && c.y-PR>=pl.y-10 && c.vy<0 && prevY-PR>=pl.y+pl.h-2){
+          c.y = pl.y + pl.h + PR; c.vy = 0;
+        }
+      }
+      if(CFG.wallJump){
+        if(c.y+PR>pl.y+4 && c.y-PR<pl.y+pl.h){
+          if(c.x+PR>=pl.x && c.x+PR<=pl.x+10 && c.vx>0){c.x=pl.x-PR; c.vx=0; c.onWall=-1;}
+          if(c.x-PR<=pl.x+pl.w && c.x-PR>=pl.x+pl.w-10 && c.vx<0){c.x=pl.x+pl.w+PR; c.vx=0; c.onWall=1;}
+        }
+      }
+    });
+  }
+
+  if(c.onGround && !p.onGround && c.groundPoundQueued){
+    c.groundPoundQueued = false;
+  }
+  if(c.x < PR){c.x = PR; c.vx = 0; if(CFG.wallJump && c.ghost <= 0) c.onWall = 1;}
+  if(c.x > W-PR){c.x = W-PR; c.vx = 0; if(CFG.wallJump && c.ghost <= 0) c.onWall = -1;}
+  if(c.y > H+50){c.y = platforms[0].y - PR; c.vy = 0; c.onGround = true;}
+  if(c.y < PR){c.y = PR; c.vy = 0;}
+
+  c.trail.unshift({x:c.x, y:c.y});
+  if(c.trail.length > 10) c.trail.pop();
+}
+
+function update(dt){
+  if(phase==='ready'){
+    readyTimer -= dt;
+    if(readyTimer <= 0){
+      readyTimer = 0;
+      readyFinishTime = 1.2;
+      players[readyItIndex].it = true;
+      phase = 'readyFinish';
+    }
+    return;
+  }
+  if(phase==='readyFinish'){
+    readyFinishTime -= dt;
+    if(readyFinishTime <= 0){
+      readyFinishTime = 0;
+      phase = 'playing';
+    }
+    return;
+  }
+  if(phase!=='playing') return;
+buffTimer+=dt;
+if(buffTimer>3.5){buffTimer=0;spawnBuff();}
+
+  itGlow+=dt*5;
+  gameTime-=dt;
+  scoreTimer+=dt;
+
+  if(scoreTimer>=1){
+    scoreTimer-=1;
+    if(CFG.scoreItMode){
+      players.forEach(p=>{ if(p.it) p.score++; });
+    } else {
+      players.forEach(p=>{ if(!p.it) p.score++; });
+    }
+  }
+
+  if(gameTime<=0){
+    gameTime=0; phase='over';
+    showEnd(); return;
+  }
+
+  if(onlineMode && phase==='playing' && onlineConn && onlineConn.open){
+    const localInputState = readInputState(INPUTS[0] || makeOnlineInputMap());
+    sendOnlineMessage('input', localInputState);
+  }
+
+  players.forEach((p,i)=>{
+    const inp=INPUTS[i] || {};
+    p.tagCool=Math.max(0,p.tagCool-dt);
+
+    const inputState = onlineMode && i === 1 ? onlineRemoteInput : readInputState(inp);
+    const wantLeft=inputState.left, wantRight=inputState.right;
+    const wantJump=inputState.jump;
+    const wantDown=inputState.down;
+
+    const baseSpeed = (p.it ? CFG.speed*1.6 : CFG.speed);
+    const base = baseSpeed * (p.buffTime > 0 ? 2.5 : 1) * (p.slowTime > 0 ? 0.7 : 1);
+    if(p.buffTime>0)p.buffTime-=dt;
+    if(p.slowTime>0)p.slowTime-=dt;
+    if(p.ghost>0)p.ghost-=dt;
+    if(p.skillCooldown>0)p.skillCooldown-=dt;
+
+    const wasOnGround = p.onGround;
+    const ghostPass = p.ghost > 0 && wantDown;
+    if(p.cloneTime>0){p.cloneTime=Math.max(0,p.cloneTime-dt);}
+
+    // Di chuyển ngang
+    if(wantLeft){p.vx+=((-base)-p.vx)*0.3; p.facing=-1;}
+    else if(wantRight){p.vx+=((base)-p.vx)*0.3; p.facing=1;}
+    else p.vx*=0.82;
+
+    // Di chuyển xuống chủ động khi có buff xuyên tường
+    if(wantDown && p.ghost > 0){
+      p.vy = base;
+    }
+
+    // Nhảy (Chỉ nhảy được khi KHÔNG ấn đi xuống xuyên tường)
+    if(wantJump && !p.jumpHeld && !(wantDown && p.ghost > 0)){
+      if(p.onGround){
+        p.vy=JUMP; p.djUsed=false; p.onGround=false; p.groundPoundQueued=false;
+      } else if(CFG.wallJump && p.onWall!==0 && !p.onGround){
+        p.vy=JUMP; p.vx=p.onWall*WALLJUMP_VX; p.djUsed=false; p.groundPoundQueued=false;
+      } else if(CFG.dblJump && !p.djUsed){
+        p.vy=DJ; p.djUsed=true; p.groundPoundQueued=false;
+      }
+    }
+    if(!p.onGround && wantDown && !p.jumpHeld && !p.groundPoundQueued && p.skillCooldown<=0){
+      p.groundPoundQueued=true;
+    }
+    p.jumpHeld=wantJump;
+
+    // Áp dụng trọng lực nếu không chủ động ấn đi xuống nhanh
+    if(!(wantDown && p.ghost > 0)){
+      p.vy=Math.min(p.vy+GRAV, 18);
+    }
+    
+    p.x+=p.vx; p.y+=p.vy;
+
+    // Xử lý va chạm địa hình
+    p.onGround=false; p.onWall=0;
+    
+    if(!ghostPass){
+      platforms.forEach(pl=>{
+        const prevY=p.y-p.vy;
+        // Va chạm mặt trên (đứng trên đá)
+        if(p.x+PR>pl.x&&p.x-PR<pl.x+pl.w){
+          if(p.y+PR>=pl.y&&p.y+PR<=pl.y+pl.h+12&&p.vy>=0&&prevY+PR<=pl.y+2){
+            p.y=pl.y-PR; p.vy=0; p.onGround=true; p.djUsed=false;
+            if(pl.slow) p.slowTime = Math.max(p.slowTime, 1.2);
+          }
+          // Cản trên đầu (húc đầu vào đá)
+          if(p.y-PR<=pl.y+pl.h&&p.y-PR>=pl.y-10&&p.vy<0&&prevY-PR>=pl.y+pl.h-2){
+            p.y=pl.y+pl.h+PR; p.vy=0;
+          }
+        }
+        // Va chạm tường rìa bên cạnh đá
+        if(CFG.wallJump){
+          if(p.y+PR>pl.y+4&&p.y-PR<pl.y+pl.h){
+            if(p.x+PR>=pl.x&&p.x+PR<=pl.x+10&&p.vx>0){p.x=pl.x-PR;p.vx=0;p.onWall=-1;}
+            if(p.x-PR<=pl.x+pl.w&&p.x-PR>=pl.x+pl.w-10&&p.vx<0){p.x=pl.x+pl.w+PR;p.vx=0;p.onWall=1;}
+          }
+        }
+      });
+    }
+
+    if(p.onGround && !wasOnGround && p.groundPoundQueued){
+      triggerGroundPound(p);
+      p.groundPoundQueued=false;
+    }
+
+    // Giới hạn biên màn hình
+    if(p.x<PR){p.x=PR;if(CFG.wallJump && p.ghost<=0)p.onWall=1;}
+    if(p.x>W-PR){p.x=W-PR;if(CFG.wallJump && p.ghost<=0)p.onWall=-1;}
+    if(p.y>H+50){p.y=platforms[0].y-PR; p.vy=0;}
+    if(p.y<PR){p.y=PR;p.vy=0;}
+
+    p.trail.unshift({x:p.x,y:p.y});
+    if(p.trail.length>10) p.trail.pop();
+    if(p.cloneTime>0){updateCloneShadow(p,i,dt);}
+  });
+
+  // Xử lý nhặt Buff: Sửa điều kiện để người bị IT vẫn nhặt được bình thường
+  buffs=buffs.filter(b=>{
+   for(const p of players){
+    if ((p.x-b.x)**2+(p.y-b.y)**2<900){applyBuff(p,b); return false;}
+    if(p.cloneTime>0 && p.clone){
+      const c=p.clone;
+      if ((c.x-b.x)**2+(c.y-b.y)**2<900){applyBuff(p,b); return false;}
+    }
+   }
+   return true;
+  });
+
+  // Logic bắt đuổi (Tag)
+  const itP=players.find(p=>p.it);
+  if(itP&&itP.tagCool<=0){
+    players.forEach(p=>{
+      if(p===itP) return;
+      const dx=p.x-itP.x,dy=p.y-itP.y;
+      if(dx*dx+dy*dy<(PR*2.2)**2){
+        itP.it=false; p.it=true; p.tagCool=1.0;
+        if(CFG.fx) spawnParticles(p.x,p.y,IT_COLOR,20);
+      }
+    });
+  }
+
+  particles=particles.filter(p=>{
+    p.x+=p.vx;p.y+=p.vy;p.vy+=0.12;p.life-=0.028;return p.life>0;
+  });
+  rings=rings.filter(r=>{
+    r.r += r.speed * dt;
+    r.alpha -= dt * 0.8;
+    return r.alpha > 0;
+  });
+
+  // Cập nhật giao diện điểm HUD
+  players.forEach((p,i)=>{
+    const sp=document.getElementById('sp'+i);
+    if(sp) sp.textContent=p.score;
+    const sb=document.getElementById('sb'+i);
+    if(sb){
+      sb.style.borderColor=p.it?IT_COLOR:PCOLORS[i]+'88';
+      sb.style.boxShadow=p.it?`0 0 10px ${IT_COLOR}88`:'none';
+      sb.style.background=p.it?'rgba(255,34,85,0.25)':'rgba(0,0,0,0.5)';
+    }
+  });
+  document.getElementById('timerdisp').textContent=Math.ceil(gameTime)+'s';
+  if(gameTime<10) document.getElementById('timerdisp').style.color='#ff4444';
+}
+
+// ——— DRAW ———
+function drawBG(){
+  ctx.fillStyle='#5dc833';
+  ctx.fillRect(0,0,W,H);
+  bgBlobs.forEach(b=>{
+    ctx.beginPath();
+    ctx.arc(b.x,b.y,b.r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(0,80,0,${b.a})`;
+    ctx.fill();
+  });
+}
+
+function drawPlatforms(){
+  platforms.forEach(pl=>{
+    if(pl.type==='floor'){
+      ctx.fillStyle='#5dc833';
+      ctx.fillRect(pl.x,pl.y,pl.w,pl.h);
+      ctx.fillStyle='#3a7d1a';
+      ctx.fillRect(pl.x,pl.y,pl.w,8);
+    } else {
+      ctx.fillStyle='#5c3d1e';
+      ctx.beginPath();
+      ctx.roundRect(pl.x,pl.y,pl.w,pl.h,4);
+      ctx.fill();
+      ctx.fillStyle='#7a5230';
+      ctx.fillRect(pl.x+3,pl.y+2,pl.w-6,4);
+      if(pl.slow){
+        ctx.fillStyle='#f9e06b';
+        ctx.fillRect(pl.x+10,pl.y-4,pl.w-20,4);
+      }
+    }
+  });
+}
+
+function drawPlayer(p, isClone=false){
+  const isIt=p.it;
+  const g=0.5+0.5*Math.sin(itGlow);
+  if(isClone){ctx.save(); ctx.globalAlpha=0.65;}
+
+  // Hiệu ứng bóng mờ đuôi
+  p.trail.forEach((t,i)=>{
+    const a=(1-i/p.trail.length)*0.18;
+    ctx.beginPath();
+    ctx.arc(t.x,t.y,PR*(1-i/p.trail.length*0.5),0,Math.PI*2);
+    ctx.fillStyle=isIt?`rgba(255,34,85,${a})`:`rgba(${hexRgb(p.color)},${a})`;
+    ctx.fill();
+  });
+
+  // Hiệu ứng phát sáng mờ khi có buff Ghost xuyên tường
+  if(p.ghost > 0){
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,PR+6,0,Math.PI*2);
+    ctx.fillStyle='rgba(255,255,255,0.4)';
+    ctx.fill();
+  }
+
+  // Hào quang phong cách xanh dương cho người IT
+  if(isIt){
+    const pulse = 1 + Math.sin(itGlow * 3.2) * 0.22;
+    const outer = PR + 12 + pulse * 6;
+    const glowAlpha = 0.15 + Math.sin(itGlow * 2.2) * 0.05;
+
+    ctx.save();
+    ctx.shadowBlur = 28 + pulse * 6;
+    ctx.shadowColor = 'rgba(90,220,255,0.75)';
+    ctx.fillStyle = `rgba(120,220,255,${0.12 + glowAlpha * 0.6})`;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, outer, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const spikes = 8;
+    for(let s=0; s<spikes; s++){
+      const angle = s * (Math.PI * 2 / spikes) + itGlow * 0.9;
+      const innerR = PR + 8 + pulse * 3;
+      const outerR = PR + 22 + (s % 2 ? 2 : -2) + pulse * 6;
+      const x1 = p.x + Math.cos(angle) * innerR;
+      const y1 = p.y + Math.sin(angle) * innerR;
+      const x2 = p.x + Math.cos(angle) * outerR;
+      const y2 = p.y + Math.sin(angle) * outerR;
+      const midX = p.x + Math.cos(angle) * (innerR + 6) - Math.sin(angle) * 8;
+      const midY = p.y + Math.sin(angle) * (innerR + 6) + Math.cos(angle) * 8;
+      ctx.strokeStyle = `rgba(155,245,255,${0.35 - s * 0.03})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.quadraticCurveTo(midX, midY, x2, y2);
+      ctx.stroke();
+    }
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, PR + 2 + pulse * 2, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(255,255,255,${0.72 + glowAlpha * 0.15})`;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // Vẽ thân nhân vật (Nếu có buff Ghost thì làm trong suốt nhẹ để dễ nhận biết)
+  ctx.beginPath();
+  ctx.arc(p.x,p.y,PR,0,Math.PI*2);
+  ctx.save();
+  if(p.ghost > 0) ctx.globalAlpha = 0.6;
+  ctx.fillStyle=isIt?IT_COLOR:p.color;
+  ctx.fill();
+  ctx.strokeStyle=isIt?'#ff88aa':'rgba(255,255,255,0.4)';
+  ctx.lineWidth=2;
+  ctx.stroke();
+  ctx.restore();
+
+  // Vẽ mặt mũi
+  const fx=p.facing;
+  ctx.fillStyle='white';
+  ctx.beginPath(); ctx.ellipse(p.x+fx*5,p.y-3,4,5,0,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(p.x+fx*5,p.y-3,2,3,0,0,Math.PI*2);
+  ctx.fillStyle='#111'; ctx.fill();
+  ctx.fillStyle='rgba(255,120,100,0.4)';
+  ctx.beginPath(); ctx.ellipse(p.x+fx*9,p.y+3,4,3,0,0,Math.PI*2); ctx.fill();
+
+  // Nhãn IT trên đầu
+  if(isIt){
+    ctx.fillStyle='#ff2255';
+    ctx.beginPath(); ctx.roundRect(p.x-12,p.y-PR-20,24,14,4); ctx.fill();
+    ctx.fillStyle='white'; ctx.font='bold 10px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('IT',p.x,p.y-PR-9);
+  }
+
+  // Tên người chơi
+  ctx.font='bold 11px sans-serif';
+  ctx.textAlign='center';
+  ctx.fillStyle='white';
+  ctx.strokeStyle='rgba(0,0,0,0.7)';
+  ctx.lineWidth=3;
+  ctx.strokeText(p.name,p.x,p.y-PR-(isIt?26:8));
+  ctx.fillText(p.name,p.x,p.y-PR-(isIt?26:8));
+
+  if(p.skillCooldown > 0){
+    ctx.font='10px sans-serif';
+    ctx.textAlign='center';
+    ctx.fillStyle='rgba(255,255,255,0.9)';
+    ctx.strokeStyle='rgba(0,0,0,0.7)';
+    ctx.lineWidth=3;
+    const label = 'CD ' + Math.ceil(p.skillCooldown);
+    ctx.strokeText(label,p.x,p.y+PR+20);
+    ctx.fillText(label,p.x,p.y+PR+20);
+  }
+
+  if(isClone){ctx.restore();}
+
+  // Biểu tượng Double Jump
+  if(CFG.dblJump&&!p.onGround&&p.djUsed){
+    ctx.fillStyle='rgba(255,220,0,0.7)';
+    ctx.font='10px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('⟳',p.x,p.y+PR+14);
+  }
+}
+
+function hexRgb(hex){
+  const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
+  return `${r},${g},${b}`;
+}
+
+function draw(){
+  if(phase==='menu') return;
+  drawBG();
+  drawPlatforms();
+
+  rings.forEach(r=>{
+    ctx.beginPath();
+    ctx.arc(r.x,r.y,r.r,0,Math.PI*2);
+    ctx.strokeStyle = r.color.replace(/[^,]+\)$/,' '+Math.max(r.alpha,0).toFixed(3)+')');
+    ctx.lineWidth = r.width;
+    ctx.stroke();
+  });
+
+  particles.forEach(pt=>{
+    ctx.beginPath(); ctx.arc(pt.x,pt.y,pt.r*pt.life,0,Math.PI*2);
+    ctx.fillStyle=pt.color+Math.floor(pt.life*255).toString(16).padStart(2,'0');
+    ctx.fill();
+  });
+
+  buffs.forEach(b=>{
+    ctx.font='26px sans-serif';
+    const icon = b.type==='swap'?'🔀':b.type==='speed'?'⚡':b.type==='slow'?'🩹':b.type==='ghost'?'👻':b.type==='clone'?'🫥':'🧱';
+    ctx.fillText(icon,b.x,b.y);
+  });
+  
+  players.forEach(drawPlayer);
+  players.forEach(p=>{ if(p.cloneTime>0 && p.clone) drawPlayer(p.clone, true); });
+
+  if(phase==='ready' || phase==='readyFinish'){
+    const pct = readyTimer / 6;
+    const wheelRadius = Math.min(W, H) * 0.22;
+    const cx = W/2;
+    const cy = H/2;
+    const segments = players.length;
+    const segAngle = Math.PI*2/segments;
+    const selected = readyItIndex;
+    const progress = 1 - pct;
+    const ease = 1 - Math.pow(1-progress, 3);
+    const fullSpins = 4;
+    const targetRotation = -selected * segAngle - segAngle/2;
+    const rotation = phase==='ready'
+      ? fullSpins * Math.PI*2 * (1 - ease) + targetRotation * ease
+      : targetRotation;
+    const showSelection = phase === 'readyFinish';
+
+    ctx.save();
+    ctx.translate(cx,cy);
+    ctx.rotate(rotation);
+    for(let i=0;i<segments;i++){
+      const a1 = i*segAngle;
+      const a2 = (i+1)*segAngle;
+      const isChosen = showSelection && i===selected;
+      ctx.beginPath();
+      ctx.moveTo(0,0);
+      ctx.arc(0,0,wheelRadius,a1,a2);
+      ctx.closePath();
+      ctx.fillStyle = isChosen
+        ? `rgba(100,220,255,${0.8})`
+        : `rgba(30,120,255,${0.35 + pct*0.15})`;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      const angle = (a1 + a2) / 2;
+      const label = players[i] ? players[i].name : `P${i+1}`;
+      const x = Math.cos(angle)*(wheelRadius*0.62);
+      const y = Math.sin(angle)*(wheelRadius*0.62);
+      ctx.fillStyle = 'white';
+      ctx.font = 'bold 18px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, x, y);
+    }
+    ctx.restore();
+
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.beginPath();
+    ctx.arc(cx,cy,wheelRadius,0,Math.PI*2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(cx, cy-wheelRadius-24);
+    ctx.lineTo(cx-18, cy-wheelRadius+10);
+    ctx.lineTo(cx+18, cy-wheelRadius+10);
+    ctx.closePath();
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.fillStyle='rgba(0,0,0,0.7)';
+    ctx.fillRect(cx-140,cy+wheelRadius+20,280,56);
+    ctx.fillStyle='white';
+    ctx.font='bold 24px sans-serif';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    if(phase==='ready'){
+      ctx.fillText(`BẮT ĐẦU TRONG ${Math.ceil(readyTimer)}s`,cx,cy+wheelRadius+48);
+    } else {
+      ctx.fillText(`ĐÃ XONG!`,cx,cy+wheelRadius+48);
+    }
+
+    if(phase==='readyFinish'){
+      const chosenName = players[selected]?.name || 'P?';
+      ctx.font='18px sans-serif';
+      ctx.fillText(`Người IT: ${chosenName}`, cx, cy+wheelRadius+80);
+    }
+  }
+
+  if(gameTime>0&&gameTime<8){
+    const a=0.12+0.12*Math.sin(Date.now()/150);
+    ctx.fillStyle=`rgba(255,30,30,${a})`;
+    ctx.fillRect(0,0,W,H);
+  }
+}
+
+function showEnd(){
+  const sorted=[...players].sort((a,b)=>b.score-a.score);
+  const medals=['🥇','🥈','🥉'];
+  let html='';
+  sorted.forEach((p,i)=>{
+    html+=`<div class="entry">${medals[i]} <b style="color:${PCOLORS[players.indexOf(p)]}">${p.name}</b>: ${p.score} điểm</div>`;
+  });
+  document.getElementById('endlist').innerHTML=html;
+  document.getElementById('endscreen').style.display='flex';
+  document.getElementById('hud').style.display='none';
+}
+
+function triggerGroundPound(p){
+  p.skillCooldown = 10;
+  spawnParticles(p.x,p.y,p.it?IT_COLOR:p.color,30);
+  rings.push({x:p.x,y:p.y,r:PR,alpha:1,color:'rgba(255,255,255,0.55)',width:4,speed:320});
+  rings.push({x:p.x,y:p.y,r:PR*0.6,alpha:1,color:'rgba(255,120,60,0.5)',width:3,speed:300});
+  players.forEach(other=>{
+    if(other===p) return;
+    const dx=other.x-p.x, dy=other.y-p.y;
+    const dist=Math.hypot(dx,dy);
+    if(dist<CFG.groundPoundRadius){
+      const ratio=1-dist/CFG.groundPoundRadius;
+      const strength=CFG.groundPoundForce*ratio*0.06;
+      const nx=dist>0?dx/dist:1;
+      const ny=dist>0?dy/dist:0;
+      const dirX = p.it ? -nx : nx;
+      const dirY = p.it ? -ny : ny;
+      other.x += dirX * strength;
+      other.y += dirY * strength;
+      other.vx += dirX * strength * 0.8;
+      other.vy += dirY * strength * 0.8;
+    }
+  });
+}
+
+// ——— LOOP ———
+function loop(now){
+  const dt=Math.min((now-lastTime)/1000,0.05);
+  lastTime=now;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+lastTime=performance.now();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
